@@ -1,0 +1,9 @@
+# Downloaded sources and build results
+/src/
+/output/
+
+# Signing and SSH keys: never commit these
+/keys/
+
+# Personal settings
+/config.local.env
