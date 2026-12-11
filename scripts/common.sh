@@ -24,3 +24,26 @@ die() { echo "[$(basename "$0" .sh)] ERROR: $*" >&2; exit 1; }
 need_file() {
     [ -e "$1" ] || die "${1#"$TOP"/} is missing, run: make $2"
 }
+
+# fetch_tarball URL SHA256 DIRECTORY: download, verify and unpack once
+fetch_tarball() {
+    local url="$1" sha="$2" dir="$3" file
+    if [ -d "$dir" ]; then
+        return
+    fi
+    file="$SRC/$(basename "$url")"
+    log "Downloading $url"
+    wget -q -O "$file" "$url"
+    echo "$sha  $file" | sha256sum --check --quiet || die "bad checksum: $file"
+    mkdir "$dir.tmp"
+    tar -xf "$file" -C "$dir.tmp" --strip-components=1
+    mv "$dir.tmp" "$dir"
+}
+
+# fetch_git URL TAG DIRECTORY: shallow clone once
+fetch_git() {
+    if [ ! -d "$3" ]; then
+        log "Cloning $1 ($2)"
+        git clone --depth=1 --branch "$2" "$1" "$3"
+    fi
+}
