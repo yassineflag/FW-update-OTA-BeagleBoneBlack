@@ -2,8 +2,11 @@
 # SPDX-License-Identifier: GPL-2.0
 # Copyright (C) 2026 Yassine El H. @yassineflag
 # scripts/build-kernel.sh: build the kernel, device tree and modules
+#
+# Results: output/kernel/{zImage,am335x-boneblack.dtb}
 source "$(dirname "$0")/common.sh"
 KERNEL="$SRC/linux"
+DTB=ti/omap/am335x-boneblack.dtb
 
 fetch_git https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git \
     "$KERNEL_TAG" "$KERNEL"
@@ -15,4 +18,10 @@ k_make omap2plus_defconfig
 (cd "$KERNEL" && scripts/kconfig/merge_config.sh -m .config "$TOP/kernel/kernel-ota.config")
 k_make olddefconfig
 
-log "Done: kernel configured in src/linux/.config"
+log "Building zImage, device tree and modules"
+k_make -j"$JOBS" zImage modules "$DTB"
+
+mkdir -p "$OUT/kernel"
+cp "$KERNEL/arch/arm/boot/zImage" "$KERNEL/arch/arm/boot/dts/$DTB" "$OUT/kernel/"
+
+log "Done: output/kernel/"
