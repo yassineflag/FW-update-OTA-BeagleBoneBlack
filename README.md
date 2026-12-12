@@ -16,7 +16,7 @@ Everything is built from source by plain shell scripts: U-Boot, the Linux kernel
 ## Roadmap
 
 - [x] Project skeleton and build helpers
-- [ ] Linux kernel build
+- [x] Linux kernel build
 - [ ] BusyBox root filesystem
 - [ ] U-Boot with A/B slot selection
 - [ ] microSD image and first boot
@@ -56,6 +56,31 @@ Then check that nothing is missing:
 ```bash
 make check
 ```
+
+## Build the kernel
+
+```bash
+make kernel
+```
+
+[`scripts/build-kernel.sh`](scripts/build-kernel.sh) clones the stable kernel at `KERNEL_TAG`, starts from `omap2plus_defconfig` and merges [`kernel/kernel-ota.config`](kernel/kernel-ota.config) on top of it. That fragment builds in what the system needs before any module can be loaded:
+
+| Options | Why built in |
+|---|---|
+| `EXT4_FS`, `DEVTMPFS`, `TMPFS` | The read-only root filesystem is mounted directly, with no initramfs |
+| `OMAP_WATCHDOG`, `WATCHDOG_HANDLE_BOOT_ENABLED`, `WATCHDOG_NOWAYOUT` | U-Boot will start the hardware watchdog. The kernel must keep it fed from the start, so a frozen update resets the board instead of hanging |
+
+Results:
+
+```
+output/kernel/zImage                  kernel
+output/kernel/am335x-boneblack.dtb    device tree
+output/modules/lib/modules/<version>/ modules, stripped
+```
+
+In this system the kernel is not stored in a separate boot partition. It goes into `/boot` of the root filesystem, so the kernel and its modules are always updated together.
+
+`make clean` deletes `output/`. `make distclean` also deletes the downloaded sources in `src/`.
 
 ## License
 
