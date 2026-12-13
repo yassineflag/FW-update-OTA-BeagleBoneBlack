@@ -1,0 +1,6 @@
+# BusyBox init configuration
+::sysinit:/etc/init.d/rcS
+# Shell on the serial console, no password: anyone with the cable has access.
+::askfirst:-/bin/sh
+::ctrlaltdel:/sbin/reboot
+::shutdown:/bin/umount -a -r
