@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0
+# Copyright (C) 2026 Yassine El H. @yassineflag
+# scripts/make-rootfs.sh: assemble the root filesystem image
+#
+# Result: output/rootfs.ext4, the image that fills a slot. It holds the kernel,
+# the device tree and the programs.
+source "$(dirname "$0")/common.sh"
+R="$OUT/rootfs"
+
+need_file "$OUT/busybox/bin/busybox"         busybox
+need_file "$OUT/kernel/zImage"               kernel
+need_file "$OUT/modules/lib/modules"         kernel
+
+log "Assembling the root filesystem"
+rm -rf "$R"
+mkdir -p "$R"/{boot,data,dev,etc,lib,mnt,proc,root,run,sys,tmp,usr/sbin,var}
+cp -a "$OUT/busybox/." "$R/"
+cp -a "$TOP/rootfs-overlay/." "$R/"
+cp -a "$OUT/modules/lib/." "$R/lib/"
+
+# ---- Kernel ------------------------------------------------------------------
+install -m 644 "$OUT/kernel/zImage" "$OUT/kernel/am335x-boneblack.dtb" "$R/boot/"
+
+# ---- The root filesystem is read-only: changing files live in /run -----------
+ln -sf /proc/mounts      "$R/etc/mtab"
+ln -sf /run/resolv.conf  "$R/etc/resolv.conf"
+ln -sf /run              "$R/var/run"
+ln -sf /run/lock         "$R/var/lock"
+ln -sf /run/log          "$R/var/log"
+ln -sf /tmp              "$R/var/tmp"
+
+# ---- Permissions -------------------------------------------------------------
+chmod -R go-w "$R"
+chmod 755 "$R"/etc/init.d/* \
+          "$R"/usr/share/udhcpc/default.script
+chmod 700 "$R/root"
+
+for dir in "$R"/lib/modules/*/; do
+    depmod -b "$R" "$(basename "$dir")"
+done
+
+# ---- Image -------------------------------------------------------------------
+# fakeroot makes every file belong to root in the image, without using sudo.
+# No journal: the filesystem is never written after this point. The other two
+# features are left out because U-Boot does not need to know about them.
+log "Creating rootfs.ext4 (${ROOTFS_SIZE_MIB} MiB)"
+rm -f "$OUT/rootfs.ext4"
+truncate -s "${ROOTFS_SIZE_MIB}M" "$OUT/rootfs.ext4"
+fakeroot -- bash -c '
+    chown -R 0:0 "$1" &&
+    mke2fs -q -F -t ext4 -L rootfs -m 0 \
+        -O ^has_journal,^metadata_csum,^64bit -d "$1" "$2"
+' _ "$R" "$OUT/rootfs.ext4"
+
+log "Done: output/rootfs.ext4"
