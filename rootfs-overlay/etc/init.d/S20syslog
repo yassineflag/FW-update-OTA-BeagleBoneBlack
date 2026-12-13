@@ -1,0 +1,3 @@
+#!/bin/sh
+# Keep logs in memory; read them with "logread".
+[ "$1" = start ] && syslogd -C64
