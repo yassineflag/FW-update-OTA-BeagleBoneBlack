@@ -17,7 +17,7 @@ Everything is built from source by plain shell scripts: U-Boot, the Linux kernel
 
 - [x] Project skeleton and build helpers
 - [x] Linux kernel build
-- [ ] BusyBox root filesystem
+- [x] BusyBox root filesystem
 - [ ] U-Boot with A/B slot selection
 - [ ] microSD image and first boot
 - [ ] SSH access
@@ -81,6 +81,26 @@ output/modules/lib/modules/<version>/ modules, stripped
 In this system the kernel is not stored in a separate boot partition. It goes into `/boot` of the root filesystem, so the kernel and its modules are always updated together.
 
 `make clean` deletes `output/`. `make distclean` also deletes the downloaded sources in `src/`.
+
+## Root filesystem
+
+```bash
+make busybox        # output/busybox/
+make rootfs         # output/rootfs.ext4
+```
+
+- **BusyBox** provides the shell, init and all basic commands in one static program, so the board needs no shared libraries.
+- **[`rootfs-overlay/`](rootfs-overlay)** holds the files that are copied as they are: the init configuration and the boot scripts.
+- **[`scripts/make-rootfs.sh`](scripts/make-rootfs.sh)** puts BusyBox, the overlay, the kernel and its modules together in one ext4 image. `fakeroot` makes every file belong to root, without using `sudo`.
+
+At boot, `init` runs [`rcS`](rootfs-overlay/etc/init.d/rcS), which mounts the virtual filesystems and then runs the `S*` scripts in order:
+
+| Script | Role |
+|---|---|
+| `S20syslog` | Keeps the logs in memory, read them with `logread` |
+| `S30network` | Ethernet, configured by DHCP |
+
+The root filesystem is **read-only**, so a power cut cannot damage it. Files that change while the board runs, such as `resolv.conf` and the logs, are links to `/run`, which is in memory.
 
 ## License
 
