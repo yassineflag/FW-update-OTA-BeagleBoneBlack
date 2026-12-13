@@ -2,12 +2,14 @@
 # Run "make" or "make help" to list the targets.
 
 .DEFAULT_GOAL := help
-.PHONY: help check kernel clean distclean
+.PHONY: help check kernel busybox rootfs clean distclean
 
 help:
 	@echo "Build"
 	@echo "  make check                    check that this PC has the needed tools"
 	@echo "  make kernel                   build the kernel, device tree and modules"
+	@echo "  make busybox                  build BusyBox"
+	@echo "  make rootfs                   assemble the root filesystem image"
 	@echo ""
 	@echo "Cleaning"
 	@echo "  make clean                    delete output/"
@@ -18,6 +20,13 @@ check:
 
 kernel: check
 	@scripts/build-kernel.sh
+
+busybox: check
+	@scripts/build-busybox.sh
+
+# Only assembles what the previous targets built.
+rootfs:
+	@scripts/make-rootfs.sh
 
 clean:
 	rm -rf output
