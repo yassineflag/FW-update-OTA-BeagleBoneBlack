@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0
 # Copyright (C) 2026 Yassine El H. @yassineflag
-# scripts/build-uboot.sh: build U-Boot (two copies)
+# scripts/build-uboot.sh: build U-Boot (two copies) and its environment tools
 #
 # Results in output/bootloader/:
 #   mlo-a.bin + u-boot-a.img    copy A, used by default
 #   mlo-b.bin + u-boot-b.img    copy B, used by the boot ROM if copy A is invalid
+#   fw_printenv                 reads and writes the U-Boot environment on the board
+# and in output/host/:
+#   mkenvimage                  creates the first environment, used by make-image.sh
 source "$(dirname "$0")/common.sh"
 UB="$SRC/u-boot"
 BL="$OUT/bootloader"
-mkdir -p "$BL"
+mkdir -p "$BL" "$OUT/host"
 
 fetch_git https://github.com/u-boot/u-boot.git "$UBOOT_TAG" "$UB"
 
@@ -65,5 +68,10 @@ build_copy() {  # build_copy NAME UBOOT_SECTOR
 }
 build_copy a "$UBOOT_A_SECTOR"
 build_copy b "$UBOOT_B_SECTOR"
+
+# ---- Environment tools -------------------------------------------------------
+cp "$UB/tools/mkenvimage" "$OUT/host/"
+ub_make HOSTLDFLAGS=-static envtools
+cp "$UB/tools/env/fw_printenv" "$BL/"
 
 log "Done: output/bootloader/"

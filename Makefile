@@ -7,7 +7,7 @@
 help:
 	@echo "Build"
 	@echo "  make check                    check that this PC has the needed tools"
-	@echo "  make uboot                    build U-Boot (two copies)"
+	@echo "  make uboot                    build U-Boot (two copies) and its tools"
 	@echo "  make kernel                   build the kernel, device tree and modules"
 	@echo "  make busybox                  build BusyBox"
 	@echo "  make rootfs                   assemble the root filesystem image"
