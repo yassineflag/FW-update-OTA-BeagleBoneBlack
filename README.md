@@ -18,7 +18,7 @@ Everything is built from source by plain shell scripts: U-Boot, the Linux kernel
 - [x] Project skeleton and build helpers
 - [x] Linux kernel build
 - [x] BusyBox root filesystem
-- [ ] U-Boot with A/B slot selection
+- [x] U-Boot with A/B slot selection
 - [ ] microSD image and first boot
 - [ ] SSH access
 - [ ] Signed updates
@@ -27,6 +27,36 @@ Everything is built from source by plain shell scripts: U-Boot, the Linux kernel
 - [ ] Update delivery: pull over HTTP, push over SSH
 - [ ] Safe U-Boot updates
 - [ ] eMMC installer
+
+## OTA in a few words
+
+**OTA** (over-the-air) means replacing the software of a device remotely. Copying the new files is the easy part. The hard part is that nobody is next to the device if something goes wrong, so an OTA system has to answer four questions:
+
+| Question | Answer in this project |
+|---|---|
+| What if the power is cut during the update? | The running system is never modified. The new one is written next to it. |
+| What if the new version does not work? | It starts on trial. If it does not prove that it works, the old one comes back. |
+| What if someone sends a fake update? | The board only installs what is signed with your private key. |
+| What if the download is damaged? | What was written is read back and compared with a signed checksum. |
+
+### The A/B method
+
+The storage has two places for the system, called **slots**: A and B. One is running, the other is free.
+
+```
+  1. Running A           2. Write to B          3. Try B               4. Keep B, or return to A
+
+  [A: v1.0] running      [A: v1.0] running      [A: v1.0]              [A: v1.0]  <- if B is bad
+  [B: ....]              [B: v1.1] writing      [B: v1.1] on trial     [B: v1.1]  <- if B is good
+```
+
+The price is storage, since the system is stored twice. The other usual methods cost less space, but are weaker when something fails:
+
+| Method | Survives a power cut | Can roll back | Service stops for |
+|---|---|---|---|
+| Overwrite the running system | No | No | The whole update |
+| Single system + small recovery system | Yes, after starting again | No | The whole update |
+| **A/B slots (this project)** | **Yes** | **Yes** | **One reboot** |
 
 ## Components
 
@@ -101,6 +131,32 @@ At boot, `init` runs [`rcS`](rootfs-overlay/etc/init.d/rcS), which mounts the vi
 | `S30network` | Ethernet, configured by DHCP |
 
 The root filesystem is **read-only**, so a power cut cannot damage it. Files that change while the board runs, such as `resolv.conf` and the logs, are links to `/run`, which is in memory.
+
+## U-Boot
+
+```bash
+make uboot          # output/bootloader/
+```
+
+[`scripts/build-uboot.sh`](scripts/build-uboot.sh) adds three files to the standard `am335x_evm` configuration:
+
+| File | Role |
+|---|---|
+| [`uboot/uboot-ota.config`](uboot/uboot-ota.config) | U-Boot options |
+| [`uboot/bbb-ota.env`](uboot/bbb-ota.env) | Boot script: starts the right slot, returns to the old one after 3 failed attempts |
+| [`uboot/bbb_ota.c`](uboot/bbb_ota.c) | Tells U-Boot if it was loaded from the microSD card or the eMMC, so the same binary works on both |
+
+Only three variables, stored in the U-Boot environment, connect U-Boot and Linux:
+
+| Variable | Meaning |
+|---|---|
+| `ota_slot` | Slot to start: `A` or `B` |
+| `upgrade_available` | `1` while a new version is on trial, `0` otherwise |
+| `bootcount` | Number of times the version on trial was started |
+
+These three are the only variables loaded from storage. The boot script always comes from the running U-Boot, so an old saved script can never hide a new one.
+
+U-Boot is built twice, as copy A and copy B. The AM335x boot ROM uses copy B when copy A is not valid. The two copies differ only in the place where MLO looks for `u-boot.img`.
 
 ## License
 
