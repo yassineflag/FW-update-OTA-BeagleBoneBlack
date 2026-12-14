@@ -2,11 +2,12 @@
 # Run "make" or "make help" to list the targets.
 
 .DEFAULT_GOAL := help
-.PHONY: help check kernel busybox rootfs clean distclean
+.PHONY: help check uboot kernel busybox rootfs clean distclean
 
 help:
 	@echo "Build"
 	@echo "  make check                    check that this PC has the needed tools"
+	@echo "  make uboot                    build U-Boot (two copies)"
 	@echo "  make kernel                   build the kernel, device tree and modules"
 	@echo "  make busybox                  build BusyBox"
 	@echo "  make rootfs                   assemble the root filesystem image"
@@ -17,6 +18,9 @@ help:
 
 check:
 	@scripts/check-host.sh
+
+uboot: check
+	@scripts/build-uboot.sh
 
 kernel: check
 	@scripts/build-kernel.sh
