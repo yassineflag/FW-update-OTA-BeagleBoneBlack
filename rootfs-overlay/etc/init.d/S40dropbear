@@ -1,0 +1,3 @@
+#!/bin/sh
+# SSH server, key login only. -R creates the host key in /data on first use.
+[ "$1" = start ] && dropbear -R -P /run/dropbear.pid

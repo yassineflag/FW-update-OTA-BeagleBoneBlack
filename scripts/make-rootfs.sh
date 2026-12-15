@@ -25,6 +25,7 @@ install -m 644 "$OUT/kernel/zImage" "$OUT/kernel/am335x-boneblack.dtb" "$R/boot/
 # ---- The root filesystem is read-only: changing files live in /run -----------
 ln -sf /proc/mounts      "$R/etc/mtab"
 ln -sf /run/resolv.conf  "$R/etc/resolv.conf"
+ln -sf /data/dropbear    "$R/etc/dropbear"
 ln -sf /run              "$R/var/run"
 ln -sf /run/lock         "$R/var/lock"
 ln -sf /run/log          "$R/var/log"
