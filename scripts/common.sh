@@ -13,6 +13,7 @@ fi
 
 SRC="$TOP/src"          # downloaded sources
 OUT="$TOP/output"       # build results
+KEYS="$TOP/keys"        # SSH key
 JOBS="$(nproc)"
 
 mkdir -p "$SRC" "$OUT"
