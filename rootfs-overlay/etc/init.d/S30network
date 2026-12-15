@@ -1,10 +1,19 @@
 #!/bin/sh
-# Ethernet, configured by DHCP.
+# Ethernet: DHCP, or a fixed address if /data/network.conf exists:
+#   IPADDR=192.168.1.20
+#   NETMASK=255.255.255.0
+#   GATEWAY=192.168.1.1
 [ "$1" = start ] || exit 0
 
 hostname -F /etc/hostname
 ifconfig lo 127.0.0.1 up
 ifconfig eth0 up
 
-# -b: go to the background if there is no answer yet, and keep trying
-udhcpc -i eth0 -b -S -s /usr/share/udhcpc/default.script
+if [ -f /data/network.conf ]; then
+    . /data/network.conf
+    ifconfig eth0 "$IPADDR" netmask "$NETMASK"
+    [ -n "$GATEWAY" ] && route add default gw "$GATEWAY"
+else
+    # -b: go to the background if there is no answer yet, and keep trying
+    udhcpc -i eth0 -b -S -s /usr/share/udhcpc/default.script
+fi
