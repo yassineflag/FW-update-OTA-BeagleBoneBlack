@@ -19,7 +19,7 @@ Everything is built from source by plain shell scripts: U-Boot, the Linux kernel
 - [x] Linux kernel build
 - [x] BusyBox root filesystem
 - [x] U-Boot with A/B slot selection
-- [ ] microSD image and first boot
+- [x] microSD image and first boot
 - [ ] SSH access
 - [ ] Signed updates
 - [ ] Install an update into the free slot
@@ -57,6 +57,27 @@ The price is storage, since the system is stored twice. The other usual methods 
 | Overwrite the running system | No | No | The whole update |
 | Single system + small recovery system | Yes, after starting again | No | The whole update |
 | **A/B slots (this project)** | **Yes** | **Yes** | **One reboot** |
+
+## Storage layout
+
+The microSD card and the eMMC use the same layout:
+
+```
+ Offset     Content
+ ---------  ---------------------------------------------------------------
+ 0          Partition table
+ 128 KiB    MLO, copy A          \
+ 256 KiB    MLO, copy B           |  Bootloader, in two copies
+ 1 MiB      u-boot.img, copy A    |
+ 3 MiB      u-boot.img, copy B   /
+ 5 MiB      U-Boot environment, in two copies     <- says which slot to start
+ 8 MiB      Partition 1: SLOT A   (256 MiB)  kernel + device tree + root filesystem
+ 264 MiB    Partition 2: SLOT B   (256 MiB)  kernel + device tree + root filesystem
+ 520 MiB    Partition 3: /data    (256 MiB)  settings and keys, kept across updates
+```
+
+- **The kernel is inside the slot**, in `/boot`. The kernel, its modules and the programs always change together, so they always match.
+- **The root filesystem is read-only.** A slot holds exactly what was released. Anything that must change goes to `/data`.
 
 ## Components
 
@@ -157,6 +178,29 @@ Only three variables, stored in the U-Boot environment, connect U-Boot and Linux
 These three are the only variables loaded from storage. The boot script always comes from the running U-Boot, so an old saved script can never hide a new one.
 
 U-Boot is built twice, as copy A and copy B. The AM335x boot ROM uses copy B when copy A is not valid. The two copies differ only in the place where MLO looks for `u-boot.img`.
+
+## First boot
+
+```bash
+make all        # builds everything, then output/sdcard.img
+```
+
+The build itself does not need `sudo`. `make help` lists the single steps.
+
+```bash
+lsblk                       # find your card
+make flash DEV=/dev/sdX     # asks for confirmation, then erases the card
+```
+
+Insert the card, connect the Ethernet cable, and **hold S2 while plugging in the power**. S2 makes the board prefer the microSD card over the eMMC. It is only read at power-up, so later reboots keep the same choice.
+
+For the serial console (3.3 V adapter on J1):
+
+```bash
+picocom -b 115200 /dev/ttyUSB0
+```
+
+The boot script prints the slot it starts: `OTA: starting slot A from mmc 0:1`. Press Enter on the console to get a shell.
 
 ## License
 
