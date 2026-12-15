@@ -20,7 +20,7 @@ Everything is built from source by plain shell scripts: U-Boot, the Linux kernel
 - [x] BusyBox root filesystem
 - [x] U-Boot with A/B slot selection
 - [x] microSD image and first boot
-- [ ] SSH access
+- [x] SSH access
 - [ ] Signed updates
 - [ ] Install an update into the free slot
 - [ ] Health checks and automatic rollback
@@ -148,8 +148,10 @@ At boot, `init` runs [`rcS`](rootfs-overlay/etc/init.d/rcS), which mounts the vi
 
 | Script | Role |
 |---|---|
+| `S10data` | Mounts `/data`, the partition for settings and keys |
 | `S20syslog` | Keeps the logs in memory, read them with `logread` |
-| `S30network` | Ethernet, configured by DHCP |
+| `S30network` | Ethernet, by DHCP or with the address in `/data/network.conf` |
+| `S40dropbear` | SSH server |
 
 The root filesystem is **read-only**, so a power cut cannot damage it. Files that change while the board runs, such as `resolv.conf` and the logs, are links to `/run`, which is in memory.
 
@@ -201,6 +203,25 @@ picocom -b 115200 /dev/ttyUSB0
 ```
 
 The boot script prints the slot it starts: `OTA: starting slot A from mmc 0:1`. Press Enter on the console to get a shell.
+
+## SSH access
+
+`make keys` creates an SSH key in `keys/`, which git ignores. The public half is built into the root filesystem, so you can log in as soon as the board has an address:
+
+```bash
+ssh -i keys/ssh_ed25519 root@<board-ip>
+```
+
+- **Keys only.** Password login is turned off when Dropbear is compiled.
+- **The host key is in `/data`.** It is created at the first connection and stays the same when the system is replaced.
+
+To use a fixed address instead of DHCP, create `/data/network.conf` on the board:
+
+```
+IPADDR=192.168.1.20
+NETMASK=255.255.255.0
+GATEWAY=192.168.1.1
+```
 
 ## License
 
