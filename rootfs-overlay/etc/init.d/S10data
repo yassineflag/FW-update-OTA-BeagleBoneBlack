@@ -1,0 +1,13 @@
+#!/bin/sh
+# Mount the data partition.
+[ "$1" = start ] || exit 0
+. /usr/lib/ota/common.sh
+
+# If /data cannot be mounted, continue without it rather than stop the boot.
+# It is NOT formatted: what it holds may still be recovered.
+if ! mount -t ext4 -o noatime "${DISK}p3" /data; then
+    log "cannot mount ${DISK}p3, using temporary memory for /data"
+    mount -t tmpfs tmpfs /data
+fi
+mkdir -p /data/dropbear
+chmod 700 /data/dropbear
