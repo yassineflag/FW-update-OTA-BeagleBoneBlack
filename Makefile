@@ -2,15 +2,16 @@
 # Run "make" or "make help" to list the targets.
 
 .DEFAULT_GOAL := help
-.PHONY: help check uboot kernel busybox rootfs clean distclean
+.PHONY: help check uboot kernel busybox rootfs image all flash clean distclean
 
 help:
-	@echo "Build"
+	@echo "First installation"
 	@echo "  make check                    check that this PC has the needed tools"
-	@echo "  make uboot                    build U-Boot (two copies) and its tools"
-	@echo "  make kernel                   build the kernel, device tree and modules"
-	@echo "  make busybox                  build BusyBox"
-	@echo "  make rootfs                   assemble the root filesystem image"
+	@echo "  make all                      build everything, up to the microSD image"
+	@echo "  make flash DEV=/dev/sdX       write the image to a microSD card"
+	@echo ""
+	@echo "Single steps"
+	@echo "  make uboot | kernel | busybox | rootfs | image"
 	@echo ""
 	@echo "Cleaning"
 	@echo "  make clean                    delete output/"
@@ -28,9 +29,23 @@ kernel: check
 busybox: check
 	@scripts/build-busybox.sh
 
-# Only assembles what the previous targets built.
+# The next targets only assemble what the previous ones built.
 rootfs:
 	@scripts/make-rootfs.sh
+
+image:
+	@scripts/make-image.sh
+
+all:
+	$(MAKE) check
+	$(MAKE) uboot
+	$(MAKE) kernel
+	$(MAKE) busybox
+	$(MAKE) rootfs
+	$(MAKE) image
+
+flash:
+	@scripts/flash-sd.sh "$(DEV)"
 
 clean:
 	rm -rf output
