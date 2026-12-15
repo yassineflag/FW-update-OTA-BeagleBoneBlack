@@ -11,18 +11,23 @@ R="$OUT/rootfs"
 need_file "$OUT/busybox/bin/busybox"         busybox
 need_file "$OUT/kernel/zImage"               kernel
 need_file "$OUT/modules/lib/modules"         kernel
+need_file "$OUT/tools/dropbear"              tools
+need_file "$KEYS/ssh_ed25519.pub"            keys
 
 log "Assembling the root filesystem"
 rm -rf "$R"
-mkdir -p "$R"/{boot,data,dev,etc,lib,mnt,proc,root,run,sys,tmp,usr/sbin,var}
+mkdir -p "$R"/{boot,data,dev,etc,lib,mnt,proc,root,run,sys,tmp,usr/lib/ota,usr/sbin,var}
 cp -a "$OUT/busybox/." "$R/"
 cp -a "$TOP/rootfs-overlay/." "$R/"
 cp -a "$OUT/modules/lib/." "$R/lib/"
 
+# ---- Programs ----------------------------------------------------------------
+install -m 755 "$OUT/tools/dropbear" "$R/usr/sbin/"
+
 # ---- Kernel ------------------------------------------------------------------
 install -m 644 "$OUT/kernel/zImage" "$OUT/kernel/am335x-boneblack.dtb" "$R/boot/"
 
-# ---- The root filesystem is read-only: changing files live in /run -----------
+# ---- The root filesystem is read-only: changing files live in /run or /data --
 ln -sf /proc/mounts      "$R/etc/mtab"
 ln -sf /run/resolv.conf  "$R/etc/resolv.conf"
 ln -sf /data/dropbear    "$R/etc/dropbear"
@@ -30,6 +35,10 @@ ln -sf /run              "$R/var/run"
 ln -sf /run/lock         "$R/var/lock"
 ln -sf /run/log          "$R/var/log"
 ln -sf /tmp              "$R/var/tmp"
+
+# ---- SSH access --------------------------------------------------------------
+mkdir -p "$R/root/.ssh"
+install -m 600 "$KEYS/ssh_ed25519.pub" "$R/root/.ssh/authorized_keys"
 
 # ---- Empty data partition, for make-image.sh ---------------------------------
 rm -f "$OUT/data.ext4"
@@ -40,7 +49,7 @@ mke2fs -q -F -t ext4 -L data -m 0 "$OUT/data.ext4"
 chmod -R go-w "$R"
 chmod 755 "$R"/etc/init.d/* \
           "$R"/usr/share/udhcpc/default.script
-chmod 700 "$R/root"
+chmod 700 "$R/root" "$R/root/.ssh"
 
 for dir in "$R"/lib/modules/*/; do
     depmod -b "$R" "$(basename "$dir")"
