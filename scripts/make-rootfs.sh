@@ -30,6 +30,11 @@ ln -sf /run/lock         "$R/var/lock"
 ln -sf /run/log          "$R/var/log"
 ln -sf /tmp              "$R/var/tmp"
 
+# ---- Empty data partition, for make-image.sh ---------------------------------
+rm -f "$OUT/data.ext4"
+truncate -s "${DATA_SIZE_MIB}M" "$OUT/data.ext4"
+mke2fs -q -F -t ext4 -L data -m 0 "$OUT/data.ext4"
+
 # ---- Permissions -------------------------------------------------------------
 chmod -R go-w "$R"
 chmod 755 "$R"/etc/init.d/* \
@@ -45,6 +50,7 @@ done
 # No journal: the filesystem is never written after this point. The other two
 # features are left out because U-Boot does not need to know about them.
 log "Creating rootfs.ext4 (${ROOTFS_SIZE_MIB} MiB)"
+[ "$ROOTFS_SIZE_MIB" -le "$SLOT_SIZE_MIB" ] || die "ROOTFS_SIZE_MIB does not fit in a slot"
 rm -f "$OUT/rootfs.ext4"
 truncate -s "${ROOTFS_SIZE_MIB}M" "$OUT/rootfs.ext4"
 fakeroot -- bash -c '
