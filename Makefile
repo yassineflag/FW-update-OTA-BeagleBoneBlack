@@ -7,8 +7,8 @@ VERSION ?= $(shell cat VERSION)
 export FW_VERSION := $(VERSION)
 
 .DEFAULT_GOAL := help
-.PHONY: help check keys uboot kernel busybox tools rootfs image all flash \
-        clean distclean
+.PHONY: help check keys uboot kernel busybox tools rootfs image all release \
+        bundle flash clean distclean
 
 help:
 	@echo "First installation"
@@ -16,8 +16,11 @@ help:
 	@echo "  make all                      build everything, up to the microSD image"
 	@echo "  make flash DEV=/dev/sdX       write the image to a microSD card"
 	@echo ""
+	@echo "Updates"
+	@echo "  make release VERSION=1.1.0    create a signed update"
+	@echo ""
 	@echo "Single steps"
-	@echo "  make keys | uboot | kernel | busybox | tools | rootfs | image"
+	@echo "  make keys | uboot | kernel | busybox | tools | rootfs | image | bundle"
 	@echo ""
 	@echo "Cleaning"
 	@echo "  make clean                    delete output/"
@@ -48,6 +51,9 @@ rootfs:
 image:
 	@scripts/make-image.sh
 
+bundle:
+	@scripts/make-bundle.sh
+
 all:
 	$(MAKE) check
 	$(MAKE) keys
@@ -57,6 +63,12 @@ all:
 	$(MAKE) tools
 	$(MAKE) rootfs
 	$(MAKE) image
+
+# Reuses the programs already built: run "make kernel" or similar before it if
+# their sources changed.
+release:
+	$(MAKE) rootfs
+	$(MAKE) bundle
 
 flash:
 	@scripts/flash-sd.sh "$(DEV)"
