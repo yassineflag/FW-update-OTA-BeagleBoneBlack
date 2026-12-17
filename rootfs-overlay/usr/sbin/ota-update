@@ -68,11 +68,38 @@ load_manifest() {
     fi
 }
 
+# Write the update to the other slot
+install_update() {
+    if [ "$(env_get upgrade_available)" = 1 ]; then
+        log "a previous update is waiting for a reboot or for confirmation"
+        return 1
+    fi
+
+    target=$(other_slot)
+    dev=$(slot_device "$target")
+    blocks=$((NEW_SIZE / 1048576))
+    capacity=$(($(cat "/sys/class/block/${dev#/dev/}/size") * 512))
+
+    if [ $((blocks * 1048576)) -ne "$NEW_SIZE" ] || [ "$NEW_SIZE" -gt "$capacity" ]; then
+        log "REFUSED: image size $NEW_SIZE does not fit in slot $target"
+        return 1
+    fi
+
+    # Mark the slot incomplete before writing it.
+    touch "/data/ota/incomplete-$target" && sync || return 1
+
+    log "writing version $NEW_VERSION to slot $target ($dev)"
+    if ! fetch "$NEW_FILE" | gunzip -c | dd of="$dev" bs=1M conv=fsync 2>/dev/null; then
+        log "the download or the write failed"
+        return 1
+    fi
+}
+
 cmd_install() {
     SOURCE=${1%/}
     [ -n "$SOURCE" ] || usage
     load_manifest || die "no usable update at $SOURCE"
-    log "update manifest accepted"
+    install_update || die "the update was not installed, still using slot $SLOT"
 }
 
 case "$1" in
