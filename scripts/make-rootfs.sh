@@ -7,25 +7,30 @@
 # the device tree and the programs.
 source "$(dirname "$0")/common.sh"
 R="$OUT/rootfs"
+check_version
 
 need_file "$OUT/busybox/bin/busybox"         busybox
 need_file "$OUT/kernel/zImage"               kernel
 need_file "$OUT/modules/lib/modules"         kernel
-need_file "$OUT/tools/dropbear"              tools
-need_file "$KEYS/ssh_ed25519.pub"            keys
+need_file "$OUT/tools/ota-verify"            tools
+need_file "$KEYS/ota-public.key"             keys
 
-log "Assembling the root filesystem"
+log "Assembling version $FW_VERSION"
 rm -rf "$R"
-mkdir -p "$R"/{boot,data,dev,etc,lib,mnt,proc,root,run,sys,tmp,usr/lib/ota,usr/sbin,var}
+mkdir -p "$R"/{boot,data,dev,etc/ota,lib,mnt,proc,root,run,sys,tmp,usr/lib/ota,usr/sbin,var}
 cp -a "$OUT/busybox/." "$R/"
 cp -a "$TOP/rootfs-overlay/." "$R/"
 cp -a "$OUT/modules/lib/." "$R/lib/"
 
 # ---- Programs ----------------------------------------------------------------
-install -m 755 "$OUT/tools/dropbear" "$R/usr/sbin/"
+install -m 755 "$OUT/tools/dropbear" "$OUT/tools/ota-verify" "$R/usr/sbin/"
 
 # ---- Kernel ------------------------------------------------------------------
 install -m 644 "$OUT/kernel/zImage" "$OUT/kernel/am335x-boneblack.dtb" "$R/boot/"
+
+# ---- Version and public key --------------------------------------------------
+echo "$FW_VERSION" > "$R/etc/ota/version"
+install -m 644 "$KEYS/ota-public.key" "$R/etc/ota/ota-public.key"
 
 # ---- The root filesystem is read-only: changing files live in /run or /data --
 ln -sf /proc/mounts      "$R/etc/mtab"
@@ -69,4 +74,4 @@ fakeroot -- bash -c '
         -O ^has_journal,^metadata_csum,^64bit -d "$1" "$2"
 ' _ "$R" "$OUT/rootfs.ext4"
 
-log "Done: output/rootfs.ext4"
+log "Done: output/rootfs.ext4 (version $FW_VERSION)"

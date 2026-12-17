@@ -1,6 +1,11 @@
 # BeagleBone Black A/B OTA updates: U-Boot + Linux + BusyBox, built by scripts.
 # Run "make" or "make help" to list the targets.
 
+VERSION ?= $(shell cat VERSION)
+
+# The scripts read the firmware version from here.
+export FW_VERSION := $(VERSION)
+
 .DEFAULT_GOAL := help
 .PHONY: help check keys uboot kernel busybox tools rootfs image all flash \
         clean distclean

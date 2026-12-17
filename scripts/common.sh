@@ -15,6 +15,7 @@ SRC="$TOP/src"          # downloaded sources
 OUT="$TOP/output"       # build results
 KEYS="$TOP/keys"        # signing and SSH keys
 JOBS="$(nproc)"
+FW_VERSION="${FW_VERSION:-$(cat "$TOP/VERSION")}"
 
 mkdir -p "$SRC" "$OUT"
 
@@ -24,6 +25,11 @@ die() { echo "[$(basename "$0" .sh)] ERROR: $*" >&2; exit 1; }
 # need_file FILE TARGET: stop if FILE is missing, and say which target makes it
 need_file() {
     [ -e "$1" ] || die "${1#"$TOP"/} is missing, run: make $2"
+}
+
+check_version() {
+    [[ "$FW_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+        die "version '$FW_VERSION' must look like 1.2.3"
 }
 
 # fetch_tarball URL SHA256 DIRECTORY: download, verify and unpack once
