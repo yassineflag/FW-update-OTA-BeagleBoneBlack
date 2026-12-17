@@ -28,7 +28,16 @@ fetch() {
     esac
 }
 
-# Download the manifest and check its signature
+# field NAME: print one field of the manifest. The manifest is never executed.
+field() {
+    sed -n "s/^$1=//p" "$OTA_RUN/manifest" | head -n 1
+}
+
+matches() {     # matches TEXT REGEX
+    printf '%s\n' "$1" | grep -Eq "^($2)\$"
+}
+
+# Download the manifest, check its signature, then its content
 load_manifest() {
     mkdir -p "$OTA_RUN"
     fetch manifest     | head -c 4096 > "$OTA_RUN/manifest"     || return 1
@@ -37,6 +46,24 @@ load_manifest() {
     # Nothing in the manifest is used before this line.
     if ! ota-verify "$OTA_KEY" "$OTA_RUN/manifest.sig" "$OTA_RUN/manifest"; then
         log "REFUSED: the update is not signed with our key"
+        return 1
+    fi
+
+    NEW_VERSION=$(field version)
+    NEW_FILE=$(field file)
+    NEW_SIZE=$(field size)
+    NEW_SHA256=$(field sha256)
+
+    if [ "$(field format)" != 1 ] ||
+       ! matches "$NEW_VERSION" '[0-9]+\.[0-9]+\.[0-9]+' ||
+       ! matches "$NEW_FILE"    '[A-Za-z0-9][A-Za-z0-9._-]*' ||
+       ! matches "$NEW_SIZE"    '[1-9][0-9]{0,9}' ||
+       ! matches "$NEW_SHA256"  '[0-9a-f]{64}'; then
+        log "REFUSED: the manifest is not valid"
+        return 1
+    fi
+    if [ "$(field compatible)" != "$OTA_COMPATIBLE" ]; then
+        log "REFUSED: the update is for another board: $(field compatible)"
         return 1
     fi
 }
