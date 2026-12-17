@@ -68,7 +68,7 @@ load_manifest() {
     fi
 }
 
-# Write the update to the other slot
+# Write and verify the update in the other slot
 install_update() {
     if [ "$(env_get upgrade_available)" = 1 ]; then
         log "a previous update is waiting for a reboot or for confirmation"
@@ -85,7 +85,7 @@ install_update() {
         return 1
     fi
 
-    # Mark the slot incomplete before writing it.
+    # Until the checksum below is verified, slot $target must not be used.
     touch "/data/ota/incomplete-$target" && sync || return 1
 
     log "writing version $NEW_VERSION to slot $target ($dev)"
@@ -93,6 +93,19 @@ install_update() {
         log "the download or the write failed"
         return 1
     fi
+
+    # Read the slot back from the storage, not from the memory cache. This
+    # catches a bad download, a modified file and a bad write alike.
+    log "verifying slot $target"
+    sync
+    echo 3 > /proc/sys/vm/drop_caches
+    sum=$(dd if="$dev" bs=1M count="$blocks" 2>/dev/null | sha256sum | cut -d ' ' -f 1)
+    if [ "$sum" != "$NEW_SHA256" ]; then
+        log "REFUSED: wrong checksum in slot $target"
+        return 1
+    fi
+    rm -f "/data/ota/incomplete-$target"
+    sync
 }
 
 cmd_install() {
