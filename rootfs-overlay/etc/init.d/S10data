@@ -1,13 +1,18 @@
 #!/bin/sh
-# Mount the data partition.
+# Mount the data partition and tell fw_printenv where the U-Boot environment is.
 [ "$1" = start ] || exit 0
 . /usr/lib/ota/common.sh
+. /etc/ota/layout
 
 # If /data cannot be mounted, continue without it rather than stop the boot.
-# It is NOT formatted: what it holds may still be recovered.
+# It is NOT formatted: after a bad update the rollback may still save the data.
 if ! mount -t ext4 -o noatime "${DISK}p3" /data; then
     log "cannot mount ${DISK}p3, using temporary memory for /data"
     mount -t tmpfs tmpfs /data
 fi
-mkdir -p /data/dropbear
+mkdir -p /data/ota /data/dropbear
 chmod 700 /data/dropbear
+
+for offset in "$ENV_1_OFFSET" "$ENV_2_OFFSET"; do
+    printf '%s %d 0x%x\n' "$DISK" "$offset" "$ENV_SIZE"
+done > /run/fw_env.config

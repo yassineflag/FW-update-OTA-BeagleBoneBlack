@@ -12,29 +12,40 @@ check_version
 need_file "$OUT/busybox/bin/busybox"         busybox
 need_file "$OUT/kernel/zImage"               kernel
 need_file "$OUT/modules/lib/modules"         kernel
+need_file "$OUT/bootloader/fw_printenv"      uboot
 need_file "$OUT/tools/ota-verify"            tools
 need_file "$KEYS/ota-public.key"             keys
 
 log "Assembling version $FW_VERSION"
 rm -rf "$R"
-mkdir -p "$R"/{boot,data,dev,etc/ota,lib,mnt,proc,root,run,sys,tmp,usr/lib/ota,usr/sbin,var}
+mkdir -p "$R"/{boot,data,dev,etc,lib,mnt,proc,root,run,sys,tmp,usr/lib/ota,usr/sbin,var}
 cp -a "$OUT/busybox/." "$R/"
 cp -a "$TOP/rootfs-overlay/." "$R/"
 cp -a "$OUT/modules/lib/." "$R/lib/"
 
 # ---- Programs ----------------------------------------------------------------
-install -m 755 "$OUT/tools/dropbear" "$OUT/tools/ota-verify" "$R/usr/sbin/"
+install -m 755 "$OUT/tools/dropbear" "$OUT/tools/ota-verify" \
+               "$OUT/bootloader/fw_printenv" "$R/usr/sbin/"
+ln -sf fw_printenv "$R/usr/sbin/fw_setenv"      # same program, two names
 
 # ---- Kernel ------------------------------------------------------------------
 install -m 644 "$OUT/kernel/zImage" "$OUT/kernel/am335x-boneblack.dtb" "$R/boot/"
 
-# ---- Version and public key --------------------------------------------------
+# ---- OTA settings ------------------------------------------------------------
 echo "$FW_VERSION" > "$R/etc/ota/version"
 install -m 644 "$KEYS/ota-public.key" "$R/etc/ota/ota-public.key"
+
+cat > "$R/etc/ota/layout" <<END
+# Generated from config.env
+ENV_1_OFFSET=$ENV_1_OFFSET
+ENV_2_OFFSET=$ENV_2_OFFSET
+ENV_SIZE=$ENV_SIZE
+END
 
 # ---- The root filesystem is read-only: changing files live in /run or /data --
 ln -sf /proc/mounts      "$R/etc/mtab"
 ln -sf /run/resolv.conf  "$R/etc/resolv.conf"
+ln -sf /run/fw_env.config "$R/etc/fw_env.config"
 ln -sf /data/dropbear    "$R/etc/dropbear"
 ln -sf /run              "$R/var/run"
 ln -sf /run/lock         "$R/var/lock"
