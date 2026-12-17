@@ -68,7 +68,7 @@ load_manifest() {
     fi
 }
 
-# Write and verify the update in the other slot
+# Write the update to the other slot, check it, then ask U-Boot to try it
 install_update() {
     if [ "$(env_get upgrade_available)" = 1 ]; then
         log "a previous update is waiting for a reboot or for confirmation"
@@ -106,6 +106,17 @@ install_update() {
     fi
     rm -f "/data/ota/incomplete-$target"
     sync
+
+    # The switch. Everything before this line can be interrupted without harm.
+    if ! env_set "ota_slot $target" "upgrade_available 1" "bootcount 0"; then
+        log "cannot write the U-Boot environment"
+        return 1
+    fi
+
+    printf 'slot=%s\nversion=%s\n' "$target" "$NEW_VERSION" > "$PENDING.new"
+    mv "$PENDING.new" "$PENDING"
+    sync
+    log "version $NEW_VERSION is installed, it will be tried at the next reboot"
 }
 
 cmd_install() {
