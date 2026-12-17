@@ -8,6 +8,7 @@ set -o pipefail
 usage() {
     cat >&2 <<END
 Usage:
+  ota-update status                        show versions, slots and OTA state
   ota-update install SOURCE [--force]      install from a folder or an http:// URL
                                            --force: accept any signed version
 END
@@ -135,6 +136,19 @@ install_update() {
     log "version $NEW_VERSION is installed, it will be tried at the next reboot"
 }
 
+cmd_status() {
+    echo "Version:        $(current_version)"
+    echo "Running slot:   $SLOT ($(slot_device "$SLOT"))"
+    echo "Next boot slot: $(env_get ota_slot)"
+    if trial_running; then
+        echo "State:          on trial, boot attempt $(env_get bootcount)"
+    elif [ "$(env_get upgrade_available)" = 1 ]; then
+        echo "State:          update installed, waiting for a reboot"
+    else
+        echo "State:          confirmed"
+    fi
+}
+
 cmd_install() {
     SOURCE=${1%/}
     [ -n "$SOURCE" ] || usage
@@ -146,6 +160,7 @@ cmd_install() {
 }
 
 case "$1" in
+    status)   cmd_status ;;
     install)  lock; cmd_install "$2" "$3" ;;
     *)        usage ;;
 esac
