@@ -21,7 +21,7 @@ Everything is built from source by plain shell scripts: U-Boot, the Linux kernel
 - [x] U-Boot with A/B slot selection
 - [x] microSD image and first boot
 - [x] SSH access
-- [ ] Signed updates
+- [x] Signed updates
 - [ ] Install an update into the free slot
 - [ ] Health checks and automatic rollback
 - [ ] Update delivery: pull over HTTP, push over SSH
@@ -222,6 +222,45 @@ IPADDR=192.168.1.20
 NETMASK=255.255.255.0
 GATEWAY=192.168.1.1
 ```
+
+## Signed updates
+
+```bash
+make release VERSION=1.1.0
+```
+
+This builds a root filesystem with that version number, then signs it. `release` puts together what is already built: if you changed the kernel configuration, run `make kernel` before it.
+
+### What is inside an update
+
+| File | Content |
+|---|---|
+| `manifest` | Description of the update, a short text file |
+| `manifest.sig` | Ed25519 signature of the manifest |
+| `rootfs-1.1.0.ext4.gz` | Compressed image of the slot |
+
+```
+format=1
+compatible=beaglebone-black
+version=1.1.0
+file=rootfs-1.1.0.ext4.gz
+size=134217728
+sha256=<checksum of the uncompressed image>
+```
+
+Only the manifest is signed. It contains the checksum of the image, so the signature protects the image too.
+
+On the board, [`ota-verify`](tools/ota-verify/ota-verify.c) checks the signature with the public key stored in `/etc/ota/`.
+
+## Security
+
+- **Only your updates are accepted.** `make keys` creates a key pair. The private key stays on your PC in `keys/` (ignored by git), and the public key is built into the root filesystem. The signature is checked before anything else in the manifest is used.
+- **HTTP is enough** for authenticity, because the board trusts the signature and not the server. Updates are not secret, though: anyone on the network can read them.
+- **SSH accepts keys only**, no passwords.
+
+Back up `keys/ota-private.pem`. Without it you cannot update your boards any more, and anyone who steals it can.
+
+Not covered: there is no secure boot, and the serial console gives a root shell. Someone with the board in hand can change its software.
 
 ## License
 
