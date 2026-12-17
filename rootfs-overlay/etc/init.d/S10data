@@ -2,7 +2,6 @@
 # Mount the data partition and tell fw_printenv where the U-Boot environment is.
 [ "$1" = start ] || exit 0
 . /usr/lib/ota/common.sh
-. /etc/ota/layout
 
 # If /data cannot be mounted, continue without it rather than stop the boot.
 # It is NOT formatted: after a bad update the rollback may still save the data.
