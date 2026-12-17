@@ -22,7 +22,7 @@ Everything is built from source by plain shell scripts: U-Boot, the Linux kernel
 - [x] microSD image and first boot
 - [x] SSH access
 - [x] Signed updates
-- [ ] Install an update into the free slot
+- [x] Install an update into the free slot
 - [ ] Health checks and automatic rollback
 - [ ] Update delivery: pull over HTTP, push over SSH
 - [ ] Safe U-Boot updates
@@ -252,9 +252,57 @@ Only the manifest is signed. It contains the checksum of the image, so the signa
 
 On the board, [`ota-verify`](tools/ota-verify/ota-verify.c) checks the signature with the public key stored in `/etc/ota/`.
 
+## Install an update
+
+[`ota-update`](rootfs-overlay/usr/sbin/ota-update) runs on the board and writes the update to the slot that is not running. The system keeps working during the installation.
+
+Share the update from the PC:
+
+```bash
+python3 -m http.server 8000 --directory output/ota
+```
+
+Then, on the board:
+
+```sh
+ota-update install http://192.168.1.10:8000     # address of the PC
+reboot
+ota-update status
+```
+
+> **For now, confirm the new version by hand**, once you have checked that it works:
+>
+> ```sh
+> fw_setenv upgrade_available 0
+> ```
+>
+> Until then it is on trial: U-Boot counts each start, and returns to the old version when it is about to make the 4th attempt.
+
+### An update, step by step
+
+```mermaid
+sequenceDiagram
+    participant PC as PC (web server)
+    participant L as Board: running slot (A)
+    participant S as Board: free slot (B)
+    participant U as U-Boot
+
+    L->>PC: Get manifest and manifest.sig
+    L->>L: Check signature, board type and version
+    L->>PC: Get the image
+    PC-->>S: Download, decompress, write (no temporary file)
+    L->>S: Read back and compare SHA-256
+    L->>U: ota_slot=B, upgrade_available=1, bootcount=0
+    L->>L: Reboot
+    U->>S: Start slot B, count 1 attempt
+```
+
+Setting the variables is the **switch**. All three are changed in one write, and U-Boot keeps two copies of its environment, so a power cut leaves either the old state or the new one, never a mix.
+
 ## Security
 
 - **Only your updates are accepted.** `make keys` creates a key pair. The private key stays on your PC in `keys/` (ignored by git), and the public key is built into the root filesystem. The signature is checked before anything else in the manifest is used.
+- **Old versions are refused**, so nobody can replay an old signed update with known bugs. Only `--force`, used on the board or over SSH, allows it.
 - **HTTP is enough** for authenticity, because the board trusts the signature and not the server. Updates are not secret, though: anyone on the network can read them.
 - **SSH accepts keys only**, no passwords.
 
