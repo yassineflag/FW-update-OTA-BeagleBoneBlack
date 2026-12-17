@@ -1,0 +1,54 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0
+# Copyright (C) 2026 Yassine El H. @yassineflag
+# ota-update: install an update in the slot that is not running
+. /usr/lib/ota/common.sh
+set -o pipefail
+
+usage() {
+    cat >&2 <<END
+Usage:
+  ota-update install SOURCE      install from a folder or an http:// URL
+END
+    exit 1
+}
+
+# One update at a time: the lock is released when this program ends.
+lock() {
+    mkdir -p "$OTA_RUN"
+    exec 9>"$OTA_RUN/lock"
+    flock -n 9 || die "another update is in progress"
+}
+
+# fetch FILE: print a file of the update found at $SOURCE
+fetch() {
+    case "$SOURCE" in
+        http://*) wget -q -T 30 -O - "$SOURCE/$1" ;;
+        *)        cat "$SOURCE/$1" ;;
+    esac
+}
+
+# Download the manifest and check its signature
+load_manifest() {
+    mkdir -p "$OTA_RUN"
+    fetch manifest     | head -c 4096 > "$OTA_RUN/manifest"     || return 1
+    fetch manifest.sig | head -c 4096 > "$OTA_RUN/manifest.sig" || return 1
+
+    # Nothing in the manifest is used before this line.
+    if ! ota-verify "$OTA_KEY" "$OTA_RUN/manifest.sig" "$OTA_RUN/manifest"; then
+        log "REFUSED: the update is not signed with our key"
+        return 1
+    fi
+}
+
+cmd_install() {
+    SOURCE=${1%/}
+    [ -n "$SOURCE" ] || usage
+    load_manifest || die "no usable update at $SOURCE"
+    log "update manifest accepted"
+}
+
+case "$1" in
+    install)  lock; cmd_install "$2" ;;
+    *)        usage ;;
+esac

@@ -64,7 +64,8 @@ mke2fs -q -F -t ext4 -L data -m 0 "$OUT/data.ext4"
 # ---- Permissions -------------------------------------------------------------
 chmod -R go-w "$R"
 chmod 755 "$R"/etc/init.d/* \
-          "$R"/usr/share/udhcpc/default.script
+          "$R"/usr/share/udhcpc/default.script \
+          "$R"/usr/sbin/ota-update
 chmod 700 "$R/root" "$R/root/.ssh"
 
 for dir in "$R"/lib/modules/*/; do
